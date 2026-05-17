@@ -1,0 +1,418 @@
+﻿@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<style>
+    /* ApexCharts Toolbar İkonları */
+    .apexcharts-toolbar svg {
+        fill: #8592a3 !important;
+    }
+
+    #report-container {
+        background: transparent;
+    }
+    /* Kartların PDF ve ekran görünümü için ufak düzenleme */
+    .card {
+        border: 1px solid #eeeeee;
+    }
+</style>
+
+<div class="card mb-4" id="action-card">
+    <div class="card-body">
+        <div class="row align-items-center">
+            <div class="col-md-6">
+                <label for="fileInput" class="form-label fw-bold">1. Adım: Veri Yükle (Excel CSV/JSON)</label>
+                <input class="form-control" type="file" id="fileInput" accept=".csv, .json">
+            </div>
+            <div class="col-md-6 d-flex gap-2 pt-4">
+                <button class="btn btn-primary w-50" onclick="processData()"><i class="bx bx-refresh me-1"></i> Veriyi İşle</button>
+                <button class="btn btn-outline-danger w-50" onclick="exportToPDF()"><i class="bx bxs-file-pdf me-1"></i> Rapor Al</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="report-container">
+    <div class="pdf-only-header d-none mb-4 text-center" id="pdf-header">
+        <h2 class="fw-bold" style="color: #696cff;">Satış Analiz Raporu</h2>
+        <p class="text-muted">Tarih: @DateTime.Now.ToString("dd.MM.yyyy HH:mm")</p>
+        <hr>
+    </div>
+
+    <!-- KPI Kartları -->
+    <div class="row" id="kpi-cards">
+        <div class="col-lg-3 col-md-6 col-sm-6 mb-4">
+            <div class="card">
+                <div class="card-body">
+                    <div class="card-title d-flex align-items-start justify-content-between">
+                        <div class="avatar flex-shrink-0"><i class="bx bx-dollar-circle text-success fs-3"></i></div>
+                    </div>
+                    <span class="fw-semibold d-block mb-1">Toplam Satış</span>
+                    <h3 class="card-title mb-2" id="totalSales">₺0</h3>
+                    <small class="text-success fw-semibold"><i class="bx bx-up-arrow-alt"></i> Canlı Veri</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6 col-sm-6 mb-4">
+            <div class="card">
+                <div class="card-body">
+                    <div class="card-title d-flex align-items-start justify-content-between">
+                        <div class="avatar flex-shrink-0"><i class="bx bx-chart text-info fs-3"></i></div>
+                    </div>
+                    <span class="fw-semibold d-block mb-1">Ortalama Satış</span>
+                    <h3 class="card-title mb-2" id="avgSales">₺0,00</h3>
+                    <small class="text-muted">İşlem başına</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6 col-sm-6 mb-4">
+            <div class="card">
+                <div class="card-body">
+                    <div class="card-title d-flex align-items-start justify-content-between">
+                        <div class="avatar flex-shrink-0"><i class="bx bx-trophy text-warning fs-3"></i></div>
+                    </div>
+                    <span class="fw-semibold d-block mb-1">En Çok Satan</span>
+                    <h3 class="card-title mb-2" id="bestSeller">-</h3>
+                    <small class="text-muted">Ürün Bazlı</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-md-6 col-sm-6 mb-4">
+            <div class="card">
+                <div class="card-body">
+                    <div class="card-title d-flex align-items-start justify-content-between">
+                        <div class="avatar flex-shrink-0"><i class="bx bx-shopping-bag text-primary fs-3"></i></div>
+                    </div>
+                    <span class="fw-semibold d-block mb-1">Sipariş Sayısı</span>
+                    <h3 class="card-title mb-2" id="salesCount">0</h3>
+                    <small class="text-muted">Toplam Sipariş</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8 mb-4">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between">
+                    <h5 class="card-title m-0">Zaman Serisi: Satış Trendi</h5>
+                </div>
+                <div class="card-body"><div id="lineChart"></div></div>
+            </div>
+        </div>
+        <div class="col-lg-4 mb-4">
+            <div class="card h-100">
+                <div class="card-header"><h5 class="card-title m-0">Kategori Bazlı Ciro Payı</h5></div>
+                <div class="card-body"><div id="donutChart"></div></div>
+            </div>
+        </div>
+    </div>
+    <div class="html2pdf__page-break"></div>
+
+    <div class="pdf-only-header d-none mb-4 text-center" id="pdf-header-2">
+        <hr>
+        <h2 class="fw-bold" style="color: #696cff;">Satış Analiz Raporu - Sayfa 2</h2>
+        <br>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-6 mb-4">
+            <div class="card h-100">
+                <div class="card-header"><h5 class="card-title m-0">Ürün Dağılımı (Adet)</h5></div>
+                <div class="card-body"><div id="barChart"></div></div>
+            </div>
+        </div>
+        <div class="col-lg-6 mb-4">
+            <div class="card h-100">
+                <div class="card-header"><h5 class="card-title m-0">Ürün Bazlı Toplam Gelir (₺)</h5></div>
+                <div class="card-body"><div id="revenueBarChart"></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <script>
+        let lineChart, barChart, donutChart, revenueBarChart;
+        let allSalesData = [];
+
+        // Tarih Helper (DD.MM.YYYY -> Date Object)
+        function stringToDate(dateStr) {
+            if (!dateStr || typeof dateStr !== 'string') return new Date(0);
+            const parts = dateStr.split('.');
+            if (parts.length !== 3) return new Date(0);
+            return new Date(parts[2], parts[1] - 1, parts[0]);
+        }
+
+        // 1. VERİ OKUMA
+        function processData() {
+            const file = document.getElementById('fileInput').files[0];
+            if (!file) { alert("Lütfen dosya seçin!"); return; }
+
+            Papa.parse(file, {
+                header: true, dynamicTyping: true, skipEmptyLines: true, encoding: "windows-1254",
+                complete: function(results) {
+                    allSalesData = results.data;
+                    setupCategoryFilters();
+                    // Sadece ürünleri filtrele fonksiyonunu çağırmak yeterli, o applyFilters'ı tetikleyecek
+                    updateProductFilters();
+                }
+            });
+        }
+
+        // 2. KATEGORİ FİLTRELERİNİ KUR (Sadece İlk Yüklemede)
+        function setupCategoryFilters() {
+            const catContainer = document.getElementById('category-filters');
+            if(!catContainer) return;
+
+            const norm = (s) => s?.toString().toLowerCase().replace(/ı/g, 'i').replace(/[^a-z0-9]/g, '');
+            const cats = [...new Set(allSalesData.map(item => {
+                const key = Object.keys(item).find(k => norm(k).includes('kategori'));
+                return item[key] || 'Diğer';
+            }))];
+
+            catContainer.innerHTML = cats.map(cat => `
+                <div class="form-check">
+                    <input class="form-check-input cat-check" type="checkbox" value="${cat}" id="cat-${cat}" checked onchange="updateProductFilters()">
+                    <label class="form-check-label" for="cat-${cat}">${cat}</label>
+                </div>
+            `).join('');
+        }
+
+        // 3. YENİ: KATEGORİYE BAĞLI ÜRÜN FİLTRELERİNİ GÜNCELLE
+        function updateProductFilters() {
+            const prodContainer = document.getElementById('product-filters');
+            if(!prodContainer) return;
+
+            const selectedCats = Array.from(document.querySelectorAll('.cat-check:checked')).map(cb => cb.value);
+
+            // Kullanıcının daha önce kaldırdığı tikleri hafızada tut
+            const previouslyUnselected = Array.from(document.querySelectorAll('.prod-check:not(:checked)')).map(cb => cb.value);
+            const norm = (s) => s?.toString().toLowerCase().replace(/ı/g, 'i').replace(/[^a-z0-9]/g, '');
+
+            // Sadece Seçili Kategorilere Ait Verileri Bul
+            const filteredByCat = allSalesData.filter(item => {
+                const keys = Object.keys(item);
+                const c = item[keys.find(k => norm(k).includes('kategori'))] || 'Diğer';
+                return selectedCats.includes(c);
+            });
+
+            // Bu kategorilerin ürünlerini bul
+            const prods = [...new Set(filteredByCat.map(item => {
+                const keys = Object.keys(item);
+                return item[keys.find(k => norm(k).includes('urunadi') || norm(k).includes('urunadı'))] || 'Belirsiz';
+            }))];
+
+            // Ürün listesini bas
+            prodContainer.innerHTML = prods.map(prod => {
+                // Eğer ürün önceden "tiksiz" ise yine öyle kalsın, aksi halde işaretli olsun
+                const isChecked = previouslyUnselected.includes(prod) ? '' : 'checked';
+                return `
+                    <div class="form-check">
+                        <input class="form-check-input prod-check" type="checkbox" value="${prod}" id="prod-${prod}" ${isChecked} onchange="applyFilters()">
+                        <label class="form-check-label" for="prod-${prod}">${prod}</label>
+                    </div>`;
+            }).join('');
+
+            // Ürünler güncellendikten sonra ana Dashboard'u da filtrele
+            applyFilters();
+        }
+
+        // 4. FİLTRELEME MANTIĞI
+        function applyFilters() {
+            if (allSalesData.length === 0) return;
+
+            const selectedCats = Array.from(document.querySelectorAll('.cat-check:checked')).map(cb => cb.value);
+            const selectedProds = Array.from(document.querySelectorAll('.prod-check:checked')).map(cb => cb.value);
+            const minP = parseFloat(document.getElementById('min-price')?.value) || 0;
+            const maxP = parseFloat(document.getElementById('max-price')?.value) || Infinity;
+            const startDStr = document.getElementById('start-date')?.value;
+            const endDStr = document.getElementById('end-date')?.value;
+
+            const filtered = allSalesData.filter(item => {
+                const keys = Object.keys(item);
+                const norm = (s) => s?.toString().toLowerCase().replace(/ı/g, 'i').replace(/[^a-z0-9]/g, '');
+                const getV = (t) => item[keys.find(k => norm(k).includes(t))];
+
+                const f = parseFloat(getV('fiyat')) || 0;
+                const c = getV('kategori') || 'Diğer';
+                let p = getV('urunadi') || getV('urunadı') || "Belirsiz";
+                if(typeof p === 'string') p = p.trim();
+
+                const itemDate = stringToDate(getV('tarih'));
+                const startD = startDStr ? new Date(startDStr) : null;
+                const endD = endDStr ? new Date(endDStr) : null;
+
+                return selectedCats.includes(c) &&
+                       selectedProds.includes(p) &&
+                       f >= minP && f <= maxP &&
+                       (!startD || itemDate >= startD) &&
+                       (!endD || itemDate <= endD);
+            });
+
+            updateDashboard(filtered);
+        }
+
+        // 5. DASHBOARD GÜNCELLEME
+        function updateDashboard(data) {
+            let total = 0, pQty = {}, pRev = {}, dGroups = {}, cGroups = {}, rows = 0;
+            const norm = (s) => s?.toString().toLowerCase().replace(/ı/g, 'i').replace(/[^a-z0-9]/g, '');
+
+            data.forEach(item => {
+                const keys = Object.keys(item);
+                const getV = (t) => item[keys.find(k => norm(k).includes(t))];
+                const f = parseFloat(getV('fiyat')) || 0, a = parseInt(getV('adet')) || 0;
+
+                if (f > 0 && a > 0) {
+                    const rev = f * a; total += rev; rows++;
+                    let n = getV('urunadi') || getV('urunadı') || "İsimsiz";
+                    if(typeof n === 'string') n = n.trim();
+                    const c = getV('kategori') || "Diğer";
+                    const d = getV('tarih') || "Belirsiz";
+
+                    pQty[n] = (pQty[n] || 0) + a;
+                    pRev[n] = (pRev[n] || 0) + rev;
+                    dGroups[d] = (dGroups[d] || 0) + rev;
+                    cGroups[c] = (cGroups[c] || 0) + rev;
+                }
+            });
+
+            document.getElementById('totalSales').innerText = `₺${total.toLocaleString('tr-TR')}`;
+            document.getElementById('avgSales').innerText = `₺${(total / (rows || 1)).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+            document.getElementById('salesCount').innerText = rows;
+            const pKeys = Object.keys(pQty);
+            document.getElementById('bestSeller').innerText = pKeys.length ? pKeys.reduce((a, b) => pQty[a] > pQty[b] ? a : b) : "-";
+
+            // GRAFİK GÜNCELLEMELERİ
+            const sortedDates = Object.keys(dGroups).sort((a, b) => stringToDate(a) - stringToDate(b));
+            lineChart.updateSeries([{ name: "Ciro", data: sortedDates.map(d => dGroups[d]) }]);
+            lineChart.updateOptions({ xaxis: { categories: sortedDates } });
+
+            donutChart.updateSeries(Object.values(cGroups));
+            donutChart.updateOptions({ labels: Object.keys(cGroups) });
+
+            barChart.updateSeries([{ name: "Adet", data: Object.values(pQty) }]);
+            barChart.updateOptions({ xaxis: { categories: Object.keys(pQty) } });
+
+            revenueBarChart.updateSeries([{ name: "Gelir", data: Object.values(pRev) }]);
+            revenueBarChart.updateOptions({ xaxis: { categories: Object.keys(pRev) } });
+        }
+
+        // RESET FİLTRE
+        function resetFilters() {
+            // 1. Kategori ve Ürün onay kutularının hepsini yeniden işaretle
+            document.querySelectorAll('.cat-check, .prod-check').forEach(cb => cb.checked = true);
+
+            // 2. Fiyat ve Tarih girişlerindeki yazıları temizle
+            ['min-price', 'max-price', 'start-date', 'end-date'].forEach(id => {
+                const el = document.getElementById(id);
+                if(el) el.value = '';
+            });
+
+            // 3. Değişiklikleri uygula (Ürün filtrelemesini de yeniler)
+            if (typeof updateProductFilters === "function") {
+                updateProductFilters();
+            } else {
+                applyFilters();
+            }
+        }
+
+        // PDF EXPORT
+        function exportToPDF() {
+            const element = document.getElementById("report-container");
+            const actionCard = document.getElementById("action-card");
+            const h1 = document.getElementById("pdf-header");
+            const h2 = document.getElementById("pdf-header-2");
+
+            // 1. İkinci sayfadaki grafikleri tam genişlikte (alt alta) hizala
+            const barCol = document.getElementById("barChart").closest('.col-lg-6');
+            const revCol = document.getElementById("revenueBarChart").closest('.col-lg-6');
+            if(barCol) { barCol.classList.remove('col-lg-6'); barCol.classList.add('col-12'); }
+            if(revCol) { revCol.classList.remove('col-lg-6'); revCol.classList.add('col-12'); }
+
+            // 2. Taşmayı önlemek için İKİNCİ SAYFA GRAFİKLERİNİ KÜÇÜLT
+            lineChart.updateOptions({ chart: { height: 400 } });
+            donutChart.updateOptions({ chart: { height: 400 } });
+
+            // BURASI DÜŞÜRÜLDÜ (280px) - Sayfaya tam sığacak ve taşmayacak
+            barChart.updateOptions({ chart: { height: 280 } });
+            revenueBarChart.updateOptions({ chart: { height: 280 } });
+
+            // 3. PDF öncesi arayüz hazırlığı
+            window.scrollTo(0,0);
+            if(h1) h1.classList.remove('d-none');
+            if(h2) h2.classList.remove('d-none');
+            if(actionCard) actionCard.style.display = "none";
+
+            // 4. Veri kaymasını önleyen ekran yenileme tetikleyicisi
+            setTimeout(() => {
+                window.dispatchEvent(new Event('resize'));
+
+                // Hesaplamanın bitmesi için ufak bir pay daha verip PDF'i çekiyoruz
+                setTimeout(() => {
+                    const opt = {
+                        margin: [10, 10, 10, 10],
+                        filename: 'Satis_Raporu.pdf',
+                        image: { type: 'jpeg', quality: 1 },
+                        html2canvas: { scale: 2, useCORS: true, windowWidth: 1200 },
+                        pagebreak: { mode: 'legacy' },
+                        jsPDF: { unit: 'mm', format: 'a3', orientation: 'landscape' }
+                    };
+
+                    html2pdf().set(opt).from(element).save().then(() => {
+                        // 5. İşlem bitince ekranı orijinal web görünümüne döndür
+                        if(actionCard) actionCard.style.display = "block";
+                        if(h1) h1.classList.add('d-none');
+                        if(h2) h2.classList.add('d-none');
+
+                        if(barCol) { barCol.classList.remove('col-12'); barCol.classList.add('col-lg-6'); }
+                        if(revCol) { revCol.classList.remove('col-12'); revCol.classList.add('col-lg-6'); }
+
+                        // Grafikleri tekrar web'deki orijinal boyutlarına (350px) döndür
+                        lineChart.updateOptions({ chart: { height: 350 } });
+                        donutChart.updateOptions({ chart: { height: 350 } });
+                        barChart.updateOptions({ chart: { height: 350 } });
+                        revenueBarChart.updateOptions({ chart: { height: 350 } });
+
+                        // Ekran eski haline dönünce de kayma olmasın diye tekrar tetikliyoruz
+                        setTimeout(() => { window.dispatchEvent(new Event('resize')); }, 100);
+                    });
+                }, 400);
+            }, 100);
+        }
+
+        // GRAFİK İLK KURULUM
+        document.addEventListener('DOMContentLoaded', function () {
+            const common = { chart: { height: 350, fontFamily: 'Public Sans' }, noData: { text: 'Veri bekleniyor...' } };
+
+            lineChart = new ApexCharts(document.querySelector("#lineChart"), {
+                ...common, series: [], chart: { ...common.chart, type: 'line', toolbar: { show: true } }, colors: ['#696cff'], stroke: { curve: 'smooth' }
+            });
+
+            donutChart = new ApexCharts(document.querySelector("#donutChart"), {
+                ...common, series: [], chart: { ...common.chart, type: 'donut' }, colors: ['#696cff', '#03c3ec', '#71dd37', '#ff3e1d', '#ffab00']
+            });
+
+            barChart = new ApexCharts(document.querySelector("#barChart"), {
+                ...common, series: [], chart: { ...common.chart, type: 'bar' }, plotOptions: { bar: { horizontal: true, borderRadius: 4 } }, colors: ['#03c3ec']
+            });
+
+            revenueBarChart = new ApexCharts(document.querySelector("#revenueBarChart"), {
+                ...common,
+                series: [],
+                chart: { ...common.chart, type: 'bar' },
+                plotOptions: { bar: { horizontal: false, columnWidth: '50%', borderRadius: 4, dataLabels: { position: 'top' } } },
+                dataLabels: { enabled: true, style: { colors: ['#000000'], fontSize: '12px', fontWeight: 'bold' }, offsetY: -20, formatter: function (val) { return "₺" + val.toLocaleString('tr-TR'); } },
+                colors: ['#71dd37']
+            });
+
+            [lineChart, donutChart, barChart, revenueBarChart].forEach(c => c.render());
+        });
+    </script>
+}
